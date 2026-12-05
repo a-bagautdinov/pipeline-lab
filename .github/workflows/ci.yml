@@ -107,7 +107,8 @@ jobs:
           image="ghcr.io/a-bagautdinov/pipeline-lab:$tag"
 
           docker pull "$image"
-          docker run --name smoke-app -d -p 8000:8000 "$image"
+          docker run --name smoke-app -d -p 8000:8000 \
+            -e SMOKE_FORCE_HEALTH_FAILURE=1 "$image"
 
           curl -fsS --retry 8 --retry-all-errors --retry-delay 2 \
             --max-time 3 http://localhost:8000/health
