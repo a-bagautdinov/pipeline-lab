@@ -3,6 +3,7 @@ name: ci
 on:
   push:
     branches: [main]
+    tags: ['v*']
 
 permissions:
   contents: read
@@ -34,6 +35,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/a-bagautdinov/pipeline-lab
+          flavor: latest=auto
+          tags: |
+            type=sha
+            type=semver,pattern={{version}}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -42,17 +54,15 @@ jobs:
         with:
           context: app
           load: true
-          build-args: APP_VERSION=${{ github.sha }}
-          tags: |
-            ghcr.io/a-bagautdinov/pipeline-lab:${{ github.sha }}
-            ghcr.io/a-bagautdinov/pipeline-lab:latest
+          build-args: APP_VERSION=${{ github.ref_type == 'tag' && steps.meta.outputs.version || github.sha }}
+          tags: ${{ steps.meta.outputs.tags }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: ghcr.io/a-bagautdinov/pipeline-lab:${{ github.sha }}
+          image-ref: ghcr.io/a-bagautdinov/pipeline-lab:${{ steps.meta.outputs.version }}
           severity: CRITICAL
           exit-code: "1"
 
@@ -64,6 +74,9 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push image
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
         run: |
-          docker push ghcr.io/a-bagautdinov/pipeline-lab:${{ github.sha }}
-          docker push ghcr.io/a-bagautdinov/pipeline-lab:latest
+          while IFS= read -r tag; do
+            docker push "$tag"
+          done <<< "$IMAGE_TAGS"
