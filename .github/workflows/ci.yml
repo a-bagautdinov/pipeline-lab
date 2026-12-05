@@ -109,7 +109,7 @@ jobs:
           docker pull "$image"
           docker run --name smoke-app -d -p 8000:8000 "$image"
 
-          curl -fsS --retry 8 --retry-connrefused --retry-delay 2 \
+          curl -fsS --retry 8 --retry-all-errors --retry-delay 2 \
             --max-time 3 http://localhost:8000/health
 
           response=$(curl -fsS http://localhost:8000/)
